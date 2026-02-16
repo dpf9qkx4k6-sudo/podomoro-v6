@@ -1,0 +1,2628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>番茄钟 Pro | Pomodoro Timer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --work-color: #e74c3c;
+            --work-light: #ff6b5b;
+            --break-color: #27ae60;
+            --break-light: #2ecc71;
+            --long-break-color: #3498db;
+            --long-break-light: #5dade2;
+            --bg-dark: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-card-hover: #1e2a4a;
+            --text-light: #eee;
+            --text-muted: #888;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --success: #27ae60;
+            --vip-color: #f1c40f;
+            --vip-glow: #f39c12;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #0f0f23 100%);
+            min-height: 100vh;
+            color: var(--text-light);
+            padding: 20px;
+        }
+
+        .splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, var(--bg-dark) 0%, #0f0f23 100%);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            transition: opacity 0.6s ease-out, visibility 0.6s;
+        }
+
+        .splash-screen.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .splash-content {
+            text-align: center;
+            animation: floatUp 0.8s ease-out;
+        }
+
+        .splash-icon {
+            font-size: 5rem;
+            margin-bottom: 10px;
+            display: inline-block;
+            animation: bounce 2s infinite;
+        }
+
+        .splash-title {
+            font-size: 2.5rem;
+            font-weight: 300;
+            color: white;
+            letter-spacing: 4px;
+            margin-bottom: 30px;
+            opacity: 0;
+            animation: fadeIn 0.8s ease-out 0.3s forwards;
+        }
+
+        .loading-bar {
+            width: 200px;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 4px;
+            margin: 0 auto;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .loading-progress {
+            width: 0%;
+            height: 100%;
+            background: var(--work-color);
+            border-radius: 4px;
+            animation: loadProgress 1.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            box-shadow: 0 0 10px var(--work-light);
+        }
+
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% {transform: translateY(0);}
+            40% {transform: translateY(-20px);}
+            60% {transform: translateY(-10px);}
+        }
+
+        @keyframes floatUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        @keyframes loadProgress {
+            0% { width: 0%; }
+            100% { width: 100%; }
+        }
+
+        .app-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 24px;
+        }
+
+        @media (min-width: 900px) {
+            .app-container {
+                grid-template-columns: 480px 1fr;
+            }
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            grid-column: 1 / -1;
+        }
+
+        .header h1 {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 4px;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: var(--bg-card);
+            padding: 6px;
+            border-radius: 12px;
+        }
+
+        .nav-tab {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .nav-tab.active {
+            background: rgba(231, 76, 60, 0.2);
+            color: var(--work-color);
+        }
+
+        .nav-tab:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .timer-section {
+            position: sticky;
+            top: 20px;
+        }
+
+        .mode-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: var(--bg-card);
+            padding: 6px;
+            border-radius: 50px;
+        }
+
+        .mode-tab {
+            flex: 1;
+            padding: 12px 16px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            cursor: pointer;
+            border-radius: 50px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .mode-tab.active {
+            color: white;
+        }
+
+        .mode-tab[data-mode="work"].active {
+            background: var(--work-color);
+            box-shadow: 0 4px 15px rgba(231, 76, 60, 0.4);
+        }
+
+        .mode-tab[data-mode="break"].active {
+            background: var(--break-color);
+            box-shadow: 0 4px 15px rgba(39, 174, 96, 0.4);
+        }
+
+        .mode-tab[data-mode="longBreak"].active {
+            background: var(--long-break-color);
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+        }
+
+        .timer-card {
+            background: var(--bg-card);
+            border-radius: 24px;
+            padding: 30px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .timer-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--work-color);
+            transition: background 0.3s ease;
+        }
+
+        .timer-card.break::before {
+            background: var(--break-color);
+        }
+
+        .timer-card.longBreak::before {
+            background: var(--long-break-color);
+        }
+
+        .current-task {
+            background: rgba(231, 76, 60, 0.1);
+            border: 1px solid rgba(231, 76, 60, 0.3);
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .current-task.break {
+            background: rgba(39, 174, 96, 0.1);
+            border-color: rgba(39, 174, 96, 0.3);
+        }
+
+        .current-task-icon {
+            font-size: 1.2rem;
+        }
+
+        .current-task-text {
+            flex: 1;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .current-task-clear {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 4px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        .current-task-clear:hover {
+            color: var(--danger);
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        .timer-ring {
+            position: relative;
+            width: 220px;
+            height: 220px;
+            margin: 0 auto 24px;
+        }
+
+        .timer-ring svg {
+            transform: rotate(-90deg);
+            width: 100%;
+            height: 100%;
+        }
+
+        .timer-ring circle {
+            fill: none;
+            stroke-width: 8;
+        }
+
+        .timer-ring .bg {
+            stroke: rgba(255, 255, 255, 0.1);
+        }
+
+        .timer-ring .progress {
+            stroke: var(--work-color);
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.5s ease, stroke 0.3s ease;
+        }
+
+        .timer-card.break .progress {
+            stroke: var(--break-color);
+        }
+
+        .timer-card.longBreak .progress {
+            stroke: var(--long-break-color);
+        }
+
+        .timer-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .timer-time {
+            font-size: 3.5rem;
+            font-weight: 200;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: 2px;
+        }
+
+        .timer-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            margin-top: 6px;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+
+        .btn-primary {
+            width: 70px;
+            height: 70px;
+            background: var(--work-color);
+            color: white;
+            box-shadow: 0 8px 25px rgba(231, 76, 60, 0.4);
+        }
+
+        .timer-card.break .btn-primary {
+            background: var(--break-color);
+            box-shadow: 0 8px 25px rgba(39, 174, 96, 0.4);
+        }
+
+        .timer-card.longBreak .btn-primary {
+            background: var(--long-break-color);
+            box-shadow: 0 8px 25px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: scale(1.05);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.95);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-light);
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .stats-row {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 300;
+            color: var(--work-color);
+        }
+
+        .timer-card.break .stat-value {
+            color: var(--break-color);
+        }
+
+        .timer-card.longBreak .stat-value {
+            color: var(--long-break-color);
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 4px;
+        }
+
+        .tomato-icons {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+
+        .tomato-icon {
+            font-size: 1.3rem;
+            opacity: 0.3;
+            transition: all 0.3s ease;
+        }
+
+        .tomato-icon.completed {
+            opacity: 1;
+            animation: pop 0.3s ease;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.3); }
+            100% { transform: scale(1); }
+        }
+
+        .right-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .panel-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .panel-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .panel-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .panel-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--text-light);
+        }
+
+        .panel-btn.danger:hover {
+            background: rgba(231, 76, 60, 0.2);
+            color: var(--danger);
+        }
+
+        .todo-input-wrapper {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .todo-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 0.95rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .todo-input:focus {
+            outline: none;
+            border-color: var(--work-color);
+        }
+
+        .todo-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .todo-add-btn {
+            padding: 12px 20px;
+            background: var(--work-color);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            cursor: pointer;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .todo-add-btn:hover {
+            background: var(--work-light);
+            transform: translateY(-1px);
+        }
+
+        .todo-filters {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            padding: 6px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: transparent;
+            color: var(--text-muted);
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+
+        .filter-btn.active {
+            background: var(--work-color);
+            border-color: var(--work-color);
+            color: white;
+        }
+
+        .filter-btn:hover:not(.active) {
+            border-color: rgba(255, 255, 255, 0.3);
+            color: var(--text-light);
+        }
+
+        .todo-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .todo-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .todo-list::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 3px;
+        }
+
+        .todo-list::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 3px;
+        }
+
+        .todo-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            margin-bottom: 8px;
+            transition: all 0.2s;
+            cursor: pointer;
+        }
+
+        .todo-item:hover {
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .todo-item.active {
+            background: rgba(231, 76, 60, 0.15);
+            border: 1px solid rgba(231, 76, 60, 0.3);
+        }
+
+        .todo-item.completed {
+            opacity: 0.5;
+        }
+
+        .todo-checkbox {
+            width: 22px;
+            height: 22px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            flex-shrink: 0;
+        }
+
+        .todo-checkbox:hover {
+            border-color: var(--work-color);
+        }
+
+        .todo-item.completed .todo-checkbox {
+            background: var(--success);
+            border-color: var(--success);
+        }
+
+        .todo-checkbox svg {
+            width: 14px;
+            height: 14px;
+            stroke: white;
+            stroke-width: 3;
+            opacity: 0;
+        }
+
+        .todo-item.completed .todo-checkbox svg {
+            opacity: 1;
+        }
+
+        .todo-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .todo-text {
+            font-size: 0.95rem;
+            margin-bottom: 4px;
+            word-break: break-word;
+        }
+
+        .todo-item.completed .todo-text {
+            text-decoration: line-through;
+            color: var(--text-muted);
+        }
+
+        .todo-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .todo-pomodoros {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .todo-actions {
+            display: flex;
+            gap: 6px;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .todo-item:hover .todo-actions {
+            opacity: 1;
+        }
+
+        .todo-action-btn {
+            width: 32px;
+            height: 32px;
+            border: none;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .todo-action-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+        .todo-action-btn.delete:hover {
+            background: rgba(231, 76, 60, 0.2);
+            color: var(--danger);
+        }
+
+        .todo-action-btn.play:hover {
+            background: rgba(39, 174, 96, 0.2);
+            color: var(--success);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state-icon {
+            font-size: 3rem;
+            margin-bottom: 12px;
+            opacity: 0.5;
+        }
+
+        .empty-state-text {
+            font-size: 0.9rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .stats-card {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .stats-card-value {
+            font-size: 2rem;
+            font-weight: 300;
+            margin-bottom: 4px;
+        }
+
+        .stats-card-value.primary {
+            color: var(--work-color);
+        }
+
+        .stats-card-value.success {
+            color: var(--success);
+        }
+
+        .stats-card-value.warning {
+            color: var(--warning);
+        }
+
+        .stats-card-value.info {
+            color: var(--long-break-color);
+        }
+
+        .stats-card-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .chart-section {
+            margin-top: 20px;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .chart-title {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .chart-tabs {
+            display: flex;
+            gap: 4px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 4px;
+            border-radius: 8px;
+        }
+
+        .chart-tab {
+            padding: 6px 12px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+
+        .chart-tab.active {
+            background: var(--work-color);
+            color: white;
+        }
+
+        .chart-container {
+            height: 200px;
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            padding: 10px 0;
+        }
+
+        .chart-bar-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .chart-bar {
+            width: 100%;
+            max-width: 40px;
+            background: linear-gradient(to top, var(--work-color), var(--work-light));
+            border-radius: 6px 6px 0 0;
+            min-height: 4px;
+            transition: height 0.3s ease;
+            position: relative;
+        }
+
+        .chart-bar:hover {
+            opacity: 0.8;
+        }
+
+        .chart-bar-tooltip {
+            position: absolute;
+            bottom: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--bg-dark);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            white-space: nowrap;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .chart-bar:hover .chart-bar-tooltip {
+            opacity: 1;
+        }
+
+        .chart-label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+        }
+
+        .history-list {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .history-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+
+        .history-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+
+        .history-icon.work {
+            background: rgba(231, 76, 60, 0.2);
+        }
+
+        .history-icon.break {
+            background: rgba(39, 174, 96, 0.2);
+        }
+
+        .history-content {
+            flex: 1;
+        }
+
+        .history-title {
+            font-size: 0.9rem;
+            margin-bottom: 2px;
+        }
+
+        .history-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .history-duration {
+            font-size: 0.85rem;
+            color: var(--work-color);
+        }
+
+        .settings-section {
+            margin-top: 20px;
+        }
+
+        .setting-group {
+            margin-bottom: 20px;
+        }
+
+        .setting-label {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .setting-inputs {
+            display: flex;
+            gap: 12px;
+        }
+
+        .setting-item {
+            flex: 1;
+            text-align: center;
+        }
+
+        .setting-item label {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        .setting-item input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 1.1rem;
+            text-align: center;
+            transition: border-color 0.3s ease;
+        }
+
+        .setting-item input:focus {
+            outline: none;
+            border-color: var(--work-color);
+        }
+
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .toggle-row:last-child {
+            border-bottom: none;
+        }
+
+        .toggle-label {
+            font-size: 0.9rem;
+        }
+
+        .toggle {
+            width: 50px;
+            height: 26px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 13px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .toggle.active {
+            background: var(--work-color);
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.3s ease;
+        }
+
+        .toggle.active::after {
+            transform: translateX(24px);
+        }
+
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            padding: 16px 24px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            transform: translateX(120%);
+            transition: transform 0.3s ease;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .notification.show {
+            transform: translateX(0);
+        }
+
+        .notification.work {
+            border-left: 4px solid var(--work-color);
+        }
+
+        .notification.break {
+            border-left: 4px solid var(--break-color);
+        }
+
+        .mobile-panel-toggle {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+        }
+
+        @media (max-width: 899px) {
+            .mobile-panel-toggle {
+                display: flex;
+            }
+
+            .right-panel {
+                display: none;
+            }
+
+            .right-panel.show {
+                display: flex;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: var(--bg-dark);
+                z-index: 99;
+                padding: 20px;
+                overflow-y: auto;
+            }
+
+            .timer-section {
+                position: static;
+            }
+        }
+
+        .timer-ring.breathing .progress {
+            animation: breathe 2s ease-in-out infinite;
+        }
+
+        @keyframes breathe {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .points-wallet {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 14px;
+            padding: 16px;
+            border: 1px solid rgba(255,255,255,0.06);
+        }
+        .points-wallet-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+        .points-badge {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            background: rgba(241, 196, 15, 0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+            flex-shrink: 0;
+        }
+        .points-wallet-title {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+        .points-wallet-value {
+            font-size: 2rem;
+            font-weight: 300;
+            letter-spacing: 1px;
+            font-variant-numeric: tabular-nums;
+        }
+        .vip-status {
+            font-size: 0.9rem;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        .vip-status.vip-active {
+            color: var(--vip-color);
+            text-shadow: 0 0 10px var(--vip-glow);
+            animation: vipPulse 2s infinite;
+        }
+        .vip-status.vip-expired {
+            color: var(--text-muted);
+        }
+        @keyframes vipPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+
+        .market-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+        }
+        @media (min-width: 520px) {
+            .market-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        .market-item {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 14px;
+            padding: 16px;
+            border: 1px solid rgba(255,255,255,0.06);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 170px;
+        }
+        .market-item-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .market-item-name {
+            font-size: 1rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .market-item-price {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            white-space: nowrap;
+        }
+        .market-item-price.vip {
+            color: var(--vip-color);
+            font-weight: 600;
+        }
+        .market-item-desc {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            flex: 1;
+        }
+        .market-input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+        .market-input {
+            flex: 1;
+            padding: 10px 12px;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 0.95rem;
+            transition: border-color 0.3s ease;
+        }
+        .market-input:focus {
+            outline: none;
+            border-color: rgba(241, 196, 15, 0.7);
+        }
+        .market-buy-btn {
+            padding: 10px 14px;
+            border: none;
+            border-radius: 12px;
+            background: rgba(241, 196, 15, 0.18);
+            color: #f1c40f;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .market-buy-btn:hover {
+            transform: translateY(-1px);
+            background: rgba(241, 196, 15, 0.25);
+        }
+        .market-note {
+            margin-top: 10px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="splash-screen" id="splashScreen">
+        <div class="splash-content">
+            <div class="splash-icon">🍅</div>
+            <h1 class="splash-title">番茄钟 Pro</h1>
+            <div class="loading-bar">
+                <div class="loading-progress"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <div class="header">
+            <h1>🍅 番茄钟 Pro</h1>
+            <p>专注工作，高效管理</p>
+        </div>
+
+        <div class="timer-section">
+            <div class="mode-tabs">
+                <button class="mode-tab active" data-mode="work">专注</button>
+                <button class="mode-tab" data-mode="break">短休息</button>
+                <button class="mode-tab" data-mode="longBreak">长休息</button>
+            </div>
+
+            <div class="timer-card" id="timerCard">
+                <div class="current-task" id="currentTask" style="display: none;">
+                    <span class="current-task-icon">🎯</span>
+                    <span class="current-task-text" id="currentTaskText"></span>
+                    <button class="current-task-clear" id="clearCurrentTask" title="取消选择">✕</button>
+                </div>
+
+                <div class="timer-ring" id="timerRing">
+                    <svg viewBox="0 0 220 220">
+                        <circle class="bg" cx="110" cy="110" r="100"></circle>
+                        <circle class="progress" cx="110" cy="110" r="100" 
+                                stroke-dasharray="628" 
+                                stroke-dashoffset="0"
+                                id="progressCircle"></circle>
+                    </svg>
+                    <div class="timer-display">
+                        <div class="timer-time" id="timerDisplay">25:00</div>
+                        <div class="timer-label" id="timerLabel">专注时间</div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="btn btn-secondary" id="resetBtn" title="重置">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M1 4v6h6M19 16v-6h-6"/>
+                            <path d="M17 8A8 8 0 0 0 5 5L1 9m18 2l-4 4a8 8 0 0 1-12-3"/>
+                        </svg>
+                    </button>
+                    <button class="btn btn-primary" id="startBtn">
+                        <svg width="28" height="28" fill="currentColor" id="playIcon">
+                            <polygon points="8,5 23,14 8,23"/>
+                        </svg>
+                        <svg width="28" height="28" fill="currentColor" id="pauseIcon" style="display:none;">
+                            <rect x="6" y="5" width="5" height="18"/>
+                            <rect x="15" y="5" width="5" height="18"/>
+                        </svg>
+                    </button>
+                    <button class="btn btn-secondary" id="skipBtn" title="跳过">
+                        <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="4,4 14,10 4,16" fill="currentColor"/>
+                            <line x1="17" y1="4" x2="17" y2="16"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="stats-row">
+                    <div class="stat-item">
+                        <div class="stat-value" id="todayCount">0</div>
+                        <div class="stat-label">今日番茄</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="todayMinutes">0</div>
+                        <div class="stat-label">专注分钟</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="streakCount">0</div>
+                        <div class="stat-label">连续天数</div>
+                    </div>
+                </div>
+
+                <div class="tomato-icons" id="tomatoIcons">
+                    <span class="tomato-icon">🍅</span>
+                    <span class="tomato-icon">🍅</span>
+                    <span class="tomato-icon">🍅</span>
+                    <span class="tomato-icon">🍅</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="right-panel" id="rightPanel">
+            <div class="nav-tabs">
+                <button class="nav-tab active" data-tab="todos">
+                    <span>📋</span> 待办事项
+                </button>
+                <button class="nav-tab" data-tab="stats">
+                    <span>📊</span> 数据统计
+                </button>
+                <button class="nav-tab" data-tab="settings">
+                    <span>⚙️</span> 设置
+                </button>
+                <button class="nav-tab" data-tab="points">
+                    <span>💎</span> 积分
+                </button>
+            </div>
+
+            <div class="tab-content active" id="todosTab">
+                <div class="panel-card">
+                    <div class="todo-input-wrapper">
+                        <input type="text" class="todo-input" id="todoInput" placeholder="添加新任务，按 Enter 确认...">
+                        <button class="todo-add-btn" id="addTodoBtn">添加</button>
+                    </div>
+
+                    <div class="todo-filters">
+                        <button class="filter-btn active" data-filter="all">全部</button>
+                        <button class="filter-btn" data-filter="active">进行中</button>
+                        <button class="filter-btn" data-filter="completed">已完成</button>
+                    </div>
+
+                    <div class="todo-list" id="todoList">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📝</div>
+                            <div class="empty-state-text">暂无任务，添加一个开始吧！</div>
+                        </div>
+                    </div>
+
+                    <div class="panel-header" style="margin-top: 16px; margin-bottom: 0; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.1);">
+                        <span class="panel-title" style="font-size: 0.85rem; color: var(--text-muted);">
+                            <span id="todoStats">0 个任务</span>
+                        </span>
+                        <div class="panel-actions">
+                            <button class="panel-btn danger" id="clearCompleted">清除已完成</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="statsTab">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">📈 总体统计</div>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stats-card">
+                            <div class="stats-card-value primary" id="totalPomodoros">0</div>
+                            <div class="stats-card-label">总番茄数</div>
+                        </div>
+                        <div class="stats-card">
+                            <div class="stats-card-value success" id="totalHours">0</div>
+                            <div class="stats-card-label">总专注小时</div>
+                        </div>
+                        <div class="stats-card">
+                            <div class="stats-card-value warning" id="completedTasks">0</div>
+                            <div class="stats-card-label">完成任务</div>
+                        </div>
+                        <div class="stats-card">
+                            <div class="stats-card-value info" id="avgDaily">0</div>
+                            <div class="stats-card-label">日均番茄</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-section">
+                        <div class="chart-header">
+                            <div class="chart-title">专注趋势</div>
+                            <div class="chart-tabs">
+                                <button class="chart-tab active" data-range="week">本周</button>
+                                <button class="chart-tab" data-range="month">本月</button>
+                            </div>
+                        </div>
+                        <div class="chart-container" id="chartContainer"></div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">📜 今日记录</div>
+                        <div class="panel-actions">
+                            <button class="panel-btn danger" id="clearHistory">清空历史</button>
+                        </div>
+                    </div>
+                    <div class="history-list" id="historyList">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">📭</div>
+                            <div class="empty-state-text">今天还没有专注记录</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="settingsTab">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">⏱️ 时间设置</div>
+                    </div>
+
+                    <div class="setting-group">
+                        <div class="setting-inputs">
+                            <div class="setting-item">
+                                <label>专注时长（分钟）</label>
+                                <input type="number" id="workTime" value="25" min="1" max="120">
+                            </div>
+                            <div class="setting-item">
+                                <label>短休息（分钟）</label>
+                                <input type="number" id="breakTime" value="5" min="1" max="30">
+                            </div>
+                            <div class="setting-item">
+                                <label>长休息（分钟）</label>
+                                <input type="number" id="longBreakTime" value="15" min="1" max="60">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <div class="setting-label">长休息间隔</div>
+                        <div class="setting-item" style="max-width: 150px;">
+                            <label>每完成几个番茄</label>
+                            <input type="number" id="longBreakInterval" value="4" min="2" max="10">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">🔔 提醒设置</div>
+                    </div>
+
+                    <div class="toggle-row">
+                        <span class="toggle-label">🔊 声音提醒</span>
+                        <div class="toggle active" id="soundToggle"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">📱 桌面通知</span>
+                        <div class="toggle" id="notificationToggle"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">🔄 自动开始下一个</span>
+                        <div class="toggle" id="autoStartToggle"></div>
+                    </div>
+                    <div class="toggle-row">
+                        <span class="toggle-label">⏰ 滴答声</span>
+                        <div class="toggle" id="tickToggle"></div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">💾 数据管理</div>
+                    </div>
+                    <div class="panel-actions" style="justify-content: flex-start; gap: 12px;">
+                        <button class="panel-btn" id="exportData">
+                            <span>📤</span> 导出数据
+                        </button>
+                        <button class="panel-btn" id="importData">
+                            <span>📥</span> 导入数据
+                        </button>
+                        <button class="panel-btn danger" id="resetAllData">
+                            <span>🗑️</span> 重置所有
+                        </button>
+                    </div>
+                    <input type="file" id="importFile" accept=".json" style="display: none;">
+                </div>
+            </div>
+
+            <div class="tab-content" id="pointsTab">
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">💎 积分钱包</div>
+                    </div>
+                    <div class="points-wallet">
+                        <div class="points-wallet-left">
+                            <div class="points-badge">💎</div>
+                            <div style="min-width:0;">
+                                <div class="points-wallet-title">当前积分</div>
+                                <div class="points-wallet-value"><span id="pointsValue">0</span></div>
+                            </div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div class="points-wallet-title">规则</div>
+                            <div style="font-size:0.85rem; color: var(--text-light);">专注 1 分钟 = 1 分</div>
+                            <div class="vip-status" id="vipStatus">VIP x2 剩余：--:--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <div class="panel-title">🛒 积分市场</div>
+                    </div>
+
+                    <div class="market-grid">
+                        <div class="market-item">
+                            <div class="market-item-title">
+                                <div class="market-item-name">⏱️ 时间卡</div>
+                                <div class="market-item-price">2 积分 / 1 分钟</div>
+                            </div>
+                            <div class="market-item-desc">
+                                兑换后会自动扣除积分，并在专注数据中增加一条对应时长的“专注”记录。
+                            </div>
+                            <div class="market-input-row">
+                                <input class="market-input" id="buyMinutesInput" type="number" min="1" step="1" placeholder="购买分钟数">
+                                <button class="market-buy-btn" id="buyMinutesBtn">购买</button>
+                            </div>
+                            <div class="market-note" id="buyMinutesHint">提示：例如输入 10，将消耗 20 积分。</div>
+                        </div>
+
+                        <div class="market-item">
+                            <div class="market-item-title">
+                                <div class="market-item-name">💰 钱</div>
+                                <div class="market-item-price">40 积分 / 1 元</div>
+                            </div>
+                            <div class="market-item-desc">
+                                这是“虚拟购买”，扣款后只记录你已购买多少元，不会真的转账。
+                            </div>
+                            <div class="market-input-row">
+                                <input class="market-input" id="buyYuanInput" type="number" min="1" step="1" placeholder="购买金额（元）">
+                                <button class="market-buy-btn" id="buyYuanBtn">购买</button>
+                            </div>
+                            <div class="market-note">
+                                已购买：<span id="purchasedYuan">0</span> 元
+                            </div>
+                        </div>
+
+                        <div class="market-item">
+                            <div class="market-item-title">
+                                <div class="market-item-name">⭐ VIP会员卡</div>
+                                <div class="market-item-price vip">30 积分 / 1 小时</div>
+                            </div>
+                            <div class="market-item-desc">
+                                购买后1小时内专注赚取积分翻倍（1分钟=2分）。不叠加。
+                            </div>
+                            <div class="market-input-row" style="justify-content: flex-end;">
+                                <button class="market-buy-btn" id="buyVipBtn" style="background:rgba(241,196,15,0.3); color:#f1c40f;">
+                                    立即激活
+                                </button>
+                            </div>
+                            <div class="market-note" id="vipHint">
+                                当前状态：普通模式
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="market-note" style="margin-top:14px;">
+                        说明：积分会随专注实时累积（每满 1 分钟 +1 分，VIP期间翻倍）。时间卡和VIP记录会计入统计。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <button class="btn btn-primary mobile-panel-toggle" id="mobilePanelToggle">
+        <span>📋</span>
+    </button>
+
+    <div class="notification" id="notification">
+        <span id="notificationIcon">🍅</span>
+        <span id="notificationText">专注时间结束！</span>
+    </div>
+
+    <script>
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        let audioContext = null;
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new AudioContext();
+            }
+        }
+
+        function playSound(type) {
+            if (!settings.sound && type !== 'tick') return;
+            if (type === 'tick' && !settings.tick) return;
+            initAudio();
+            
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            if (type === 'complete') {
+                oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime);
+                oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.1);
+                oscillator.frequency.setValueAtTime(783.99, audioContext.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.5);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.5);
+            } else if (type === 'tick') {
+                oscillator.frequency.setValueAtTime(600, audioContext.currentTime);
+                gainNode.gain.setValueAtTime(0.05, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.03);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.03);
+            }
+        }
+
+        let state = {
+    mode: 'work',
+    timeLeft: 25 * 60,
+    totalTime: 25 * 60,
+    isRunning: false,
+    pomodoroCount: 0,
+    currentTaskId: null,
+    _lastElapsedMinutes: 0,
+    _startedAt: null,      // 新增
+    _pausedElapsed: 0      // 新增
+};
+
+
+        let settings = {
+            workTime: 25,
+            breakTime: 5,
+            longBreakTime: 15,
+            longBreakInterval: 4,
+            sound: true,
+            notification: false,
+            autoStart: false,
+            tick: false
+        };
+
+        let todos = [];
+        let history = [];
+        let dailyStats = {};
+
+        let pointsData = {
+            points: 0,
+            purchasedYuan: 0,
+            vipUntil: 0
+        };
+
+        let timer = null;
+
+        const timerDisplay = document.getElementById('timerDisplay');
+        const timerLabel = document.getElementById('timerLabel');
+        const timerCard = document.getElementById('timerCard');
+        const timerRing = document.getElementById('timerRing');
+        const progressCircle = document.getElementById('progressCircle');
+        const startBtn = document.getElementById('startBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const skipBtn = document.getElementById('skipBtn');
+        const playIcon = document.getElementById('playIcon');
+        const pauseIcon = document.getElementById('pauseIcon');
+        const modeTabs = document.querySelectorAll('.mode-tab');
+        const navTabs = document.querySelectorAll('.nav-tab');
+        const notification = document.getElementById('notification');
+        const notificationText = document.getElementById('notificationText');
+        const notificationIcon = document.getElementById('notificationIcon');
+
+        const currentTaskEl = document.getElementById('currentTask');
+        const currentTaskText = document.getElementById('currentTaskText');
+        const clearCurrentTask = document.getElementById('clearCurrentTask');
+
+        const todoInput = document.getElementById('todoInput');
+        const addTodoBtn = document.getElementById('addTodoBtn');
+        const todoList = document.getElementById('todoList');
+        const filterBtns = document.querySelectorAll('.filter-btn');
+        const clearCompletedBtn = document.getElementById('clearCompleted');
+        const todoStats = document.getElementById('todoStats');
+
+        const todayCount = document.getElementById('todayCount');
+        const todayMinutes = document.getElementById('todayMinutes');
+        const streakCount = document.getElementById('streakCount');
+        const totalPomodoros = document.getElementById('totalPomodoros');
+        const totalHours = document.getElementById('totalHours');
+        const completedTasks = document.getElementById('completedTasks');
+        const avgDaily = document.getElementById('avgDaily');
+        const chartContainer = document.getElementById('chartContainer');
+        const historyList = document.getElementById('historyList');
+        const chartTabs = document.querySelectorAll('.chart-tab');
+
+        const workTimeInput = document.getElementById('workTime');
+        const breakTimeInput = document.getElementById('breakTime');
+        const longBreakTimeInput = document.getElementById('longBreakTime');
+        const longBreakIntervalInput = document.getElementById('longBreakInterval');
+        const soundToggle = document.getElementById('soundToggle');
+        const notificationToggle = document.getElementById('notificationToggle');
+        const autoStartToggle = document.getElementById('autoStartToggle');
+        const tickToggle = document.getElementById('tickToggle');
+
+        const pointsValue = document.getElementById('pointsValue');
+        const buyMinutesInput = document.getElementById('buyMinutesInput');
+        const buyMinutesBtn = document.getElementById('buyMinutesBtn');
+        const buyMinutesHint = document.getElementById('buyMinutesHint');
+        const buyYuanInput = document.getElementById('buyYuanInput');
+        const buyYuanBtn = document.getElementById('buyYuanBtn');
+        const purchasedYuan = document.getElementById('purchasedYuan');
+        const vipStatus = document.getElementById('vipStatus');
+        const vipHint = document.getElementById('vipHint');
+
+        function toLocalDateKey(date = new Date()) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getToday() {
+            return toLocalDateKey(new Date());
+        }
+
+        function formatTime(date) {
+            return new Date(date).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2);
+        }
+
+        function isVipActive() {
+            return Date.now() < pointsData.vipUntil;
+        }
+
+        function getVipRemainingSeconds() {
+            if (!isVipActive()) return 0;
+            return Math.max(0, Math.floor((pointsData.vipUntil - Date.now()) / 1000));
+        }
+
+        function formatVipCountdown() {
+            const sec = getVipRemainingSeconds();
+            if (sec <= 0) return "--:--";
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        }
+
+        function updateVipUI() {
+            if (!vipStatus || !vipHint) return;
+            const remain = formatVipCountdown();
+            const isActive = isVipActive();
+            vipStatus.textContent = `VIP x2 剩余：${remain}`;
+            vipStatus.className = 'vip-status ' + (isActive ? 'vip-active' : 'vip-expired');
+            vipHint.textContent = isActive 
+                ? `VIP已激活！专注积分翻倍中（剩余 ${remain}）` 
+                : "当前状态：普通模式";
+        }
+
+        setInterval(updateVipUI, 1000);
+
+        function updatePointsUI() {
+            if (pointsValue) pointsValue.textContent = Math.max(0, Math.floor(pointsData.points || 0));
+            if (purchasedYuan) purchasedYuan.textContent = (pointsData.purchasedYuan || 0);
+            updateVipUI();
+        }
+
+        function init() {
+            loadData();
+            updateDisplay();
+            updateProgress();
+            updateTomatoes();
+            renderTodos();
+            updateStats();
+            renderChart('week');
+            renderHistory();
+            updatePointsUI();
+            updateMarketHints();
+            
+            startBtn.addEventListener('click', toggleTimer);
+            resetBtn.addEventListener('click', resetTimer);
+            skipBtn.addEventListener('click', skipToNext);
+            
+            modeTabs.forEach(tab => tab.addEventListener('click', () => switchMode(tab.dataset.mode)));
+            navTabs.forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+            
+            chartTabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    chartTabs.forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    renderChart(tab.dataset.range);
+                });
+            });
+
+            todoInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') addTodo(); });
+            addTodoBtn.addEventListener('click', addTodo);
+            clearCompletedBtn.addEventListener('click', clearCompletedTodos);
+
+            filterBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    renderTodos(btn.dataset.filter);
+                });
+            });
+
+            clearCurrentTask.addEventListener('click', () => {
+                state.currentTaskId = null;
+                currentTaskEl.style.display = 'none';
+                saveData();
+            });
+
+            workTimeInput.addEventListener('change', updateSettings);
+            breakTimeInput.addEventListener('change', updateSettings);
+            longBreakTimeInput.addEventListener('change', updateSettings);
+            longBreakIntervalInput.addEventListener('change', updateSettings);
+            
+            soundToggle.addEventListener('click', () => {
+                settings.sound = !settings.sound;
+                soundToggle.classList.toggle('active', settings.sound);
+                saveData();
+                if (settings.sound) playSound('complete');
+            });
+            
+            notificationToggle.addEventListener('click', async () => {
+                if (!settings.notification) {
+                    try {
+                        const permission = await Notification.requestPermission();
+                        if (permission === 'granted') settings.notification = true;
+                    } catch (e) {
+                        // 某些浏览器/非安全上下文会报错
+                        settings.notification = false;
+                        alert('当前环境不支持桌面通知权限申请。');
+                    }
+                } else {
+                    settings.notification = false;
+                }
+                notificationToggle.classList.toggle('active', settings.notification);
+                saveData();
+            });
+            
+            autoStartToggle.addEventListener('click', () => {
+                settings.autoStart = !settings.autoStart;
+                autoStartToggle.classList.toggle('active', settings.autoStart);
+                saveData();
+            });
+
+            tickToggle.addEventListener('click', () => {
+                settings.tick = !settings.tick;
+                tickToggle.classList.toggle('active', settings.tick);
+                saveData();
+            });
+
+            document.getElementById('exportData').addEventListener('click', exportData);
+            document.getElementById('importData').addEventListener('click', () => document.getElementById('importFile').click());
+            document.getElementById('importFile').addEventListener('change', importData);
+            document.getElementById('resetAllData').addEventListener('click', resetAllData);
+            document.getElementById('clearHistory').addEventListener('click', clearHistory);
+
+            buyMinutesBtn.addEventListener('click', buyTimeCard);
+            buyYuanBtn.addEventListener('click', buyMoney);
+            document.getElementById('buyVipBtn').addEventListener('click', buyVip);
+            buyMinutesInput.addEventListener('input', updateMarketHints);
+            buyYuanInput.addEventListener('input', updateMarketHints);
+
+            document.getElementById('mobilePanelToggle').addEventListener('click', () => {
+                document.getElementById('rightPanel').classList.toggle('show');
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && e.target.tagName !== 'INPUT') {
+                    e.preventDefault();
+                    toggleTimer();
+                }
+                if (e.code === 'KeyR' && e.target.tagName !== 'INPUT') resetTimer();
+                if (e.code === 'Escape') document.getElementById('rightPanel').classList.remove('show');
+            });
+
+            setTimeout(() => {
+                const splash = document.getElementById('splashScreen');
+                splash.classList.add('hidden');
+                setTimeout(() => { splash.style.display = 'none'; }, 600);
+            }, 1500);
+        }
+
+        function loadData() {
+            const savedSettings = localStorage.getItem('pomodoroSettings');
+            if (savedSettings) settings = { ...settings, ...JSON.parse(savedSettings) };
+            
+            const savedTodos = localStorage.getItem('pomodoroTodos');
+            if (savedTodos) todos = JSON.parse(savedTodos);
+
+            const savedHistory = localStorage.getItem('pomodoroHistory');
+            if (savedHistory) history = JSON.parse(savedHistory);
+
+            const savedDailyStats = localStorage.getItem('pomodoroDailyStats');
+            if (savedDailyStats) dailyStats = JSON.parse(savedDailyStats);
+
+            const savedPoints = localStorage.getItem('pomodoroPoints');
+            if (savedPoints) {
+                try {
+                    pointsData = { ...pointsData, ...JSON.parse(savedPoints) };
+                } catch (_) {}
+            }
+
+            const savedState = localStorage.getItem('pomodoroState');
+            if (savedState) {
+                const parsed = JSON.parse(savedState);
+                state.pomodoroCount = parsed.pomodoroCount || 0;
+                state.currentTaskId = parsed.currentTaskId || null;
+            }
+            
+            workTimeInput.value = settings.workTime;
+            breakTimeInput.value = settings.breakTime;
+            longBreakTimeInput.value = settings.longBreakTime;
+            longBreakIntervalInput.value = settings.longBreakInterval;
+            soundToggle.classList.toggle('active', settings.sound);
+            notificationToggle.classList.toggle('active', settings.notification);
+            autoStartToggle.classList.toggle('active', settings.autoStart);
+            tickToggle.classList.toggle('active', settings.tick);
+            
+            state.timeLeft = settings.workTime * 60;
+            state.totalTime = settings.workTime * 60;
+
+            updatePointsUI();
+            updateMarketHints();
+
+            if (state.currentTaskId) {
+                const task = todos.find(t => t.id === state.currentTaskId);
+                if (task) {
+                    currentTaskText.textContent = task.text;
+                    currentTaskEl.style.display = 'flex';
+                }
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('pomodoroSettings', JSON.stringify(settings));
+            localStorage.setItem('pomodoroTodos', JSON.stringify(todos));
+            localStorage.setItem('pomodoroHistory', JSON.stringify(history));
+            localStorage.setItem('pomodoroDailyStats', JSON.stringify(dailyStats));
+            localStorage.setItem('pomodoroState', JSON.stringify({
+                pomodoroCount: state.pomodoroCount,
+                currentTaskId: state.currentTaskId
+            }));
+            localStorage.setItem('pomodoroPoints', JSON.stringify(pointsData));
+        }
+
+        function updateSettings() {
+            if (state.isRunning) {
+                // 避免计时进行中修改设置导致统计/记录不一致
+                alert('计时进行中，建议先暂停/重置后再修改设置。');
+                workTimeInput.value = settings.workTime;
+                breakTimeInput.value = settings.breakTime;
+                longBreakTimeInput.value = settings.longBreakTime;
+                longBreakIntervalInput.value = settings.longBreakInterval;
+                return;
+            }
+
+settings.workTime = Math.max(1, Math.min(120, parseInt(workTimeInput.value) || 25));
+            settings.breakTime = Math.max(1, Math.min(30, parseInt(breakTimeInput.value) || 5));
+            settings.longBreakTime = Math.max(1, Math.min(60, parseInt(longBreakTimeInput.value) || 15));
+            settings.longBreakInterval = Math.max(2, Math.min(10, parseInt(longBreakIntervalInput.value) || 4));
+            
+            workTimeInput.value = settings.workTime;
+            breakTimeInput.value = settings.breakTime;
+            longBreakTimeInput.value = settings.longBreakTime;
+            longBreakIntervalInput.value = settings.longBreakInterval;
+            
+            saveData();
+            
+            if (!state.isRunning) resetTimer();
+        }
+
+        function switchMode(mode) {
+            if (state.isRunning) stopTimer();
+            // 切换模式时重置暂停/开始时间，避免新模式继承旧的已过去时间
+            state._pausedElapsed = 0;
+            state._startedAt = null;
+            state.mode = mode;
+            modeTabs.forEach(tab => tab.classList.toggle('active', tab.dataset.mode === mode));
+            timerCard.className = 'timer-card ' + mode;
+            currentTaskEl.className = 'current-task' + (mode !== 'work' ? ' break' : '');
+            
+            switch (mode) {
+                case 'work':
+                    state.timeLeft = settings.workTime * 60;
+                    state.totalTime = settings.workTime * 60;
+                    timerLabel.textContent = '专注时间';
+                    break;
+                case 'break':
+                    state.timeLeft = settings.breakTime * 60;
+                    state.totalTime = settings.breakTime * 60;
+                    timerLabel.textContent = '短休息';
+                    break;
+                case 'longBreak':
+                    state.timeLeft = settings.longBreakTime * 60;
+                    state.totalTime = settings.longBreakTime * 60;
+                    timerLabel.textContent = '长休息';
+                    break;
+            }
+            
+            state._lastElapsedMinutes = 0;
+            updateDisplay();
+            updateProgress();
+            timerRing.classList.add('breathing');
+        }
+
+        function switchTab(tabName) {
+            navTabs.forEach(tab => tab.classList.toggle('active', tab.dataset.tab === tabName));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(tabName + 'Tab').classList.add('active');
+        }
+
+        function toggleTimer() {
+            initAudio();
+            if (state.isRunning) stopTimer();
+            else startTimer();
+        }
+
+        function startTimer() {
+    state.isRunning = true;
+    playIcon.style.display = 'none';
+    pauseIcon.style.display = 'block';
+    timerRing.classList.remove('breathing');
+
+    // 记录真实开始时间（补偿暂停时间）
+    state._startedAt = Date.now() - (state._pausedElapsed * 1000);
+
+    timer = setInterval(() => {
+
+        // 计算真实已过去秒数
+        const elapsed = Math.floor((Date.now() - state._startedAt) / 1000);
+        const remaining = state.totalTime - elapsed;
+
+        state.timeLeft = remaining;
+
+        if (state.mode === 'work') awardElapsedPoints(false);
+
+        if (remaining <= 0) {
+            completeTimer();
+        } else {
+            updateDisplay();
+            updateProgress();
+        }
+
+    }, 1000);
+}
+
+
+        function stopTimer() {
+    state.isRunning = false;
+    playIcon.style.display = 'block';
+    pauseIcon.style.display = 'none';
+    timerRing.classList.add('breathing');
+
+    if (timer) {
+        clearInterval(timer);
+        timer = null;
+    }
+
+    // 记录已经运行了多久（用于恢复）
+    if (state._startedAt) {
+        state._pausedElapsed = Math.floor((Date.now() - state._startedAt) / 1000);
+    }
+}
+
+
+        function resetTimer() {
+    stopTimer();
+
+    switch (state.mode) {
+        case 'work':
+            state.totalTime = settings.workTime * 60;
+            break;
+        case 'break':
+            state.totalTime = settings.breakTime * 60;
+            break;
+        case 'longBreak':
+            state.totalTime = settings.longBreakTime * 60;
+            break;
+    }
+
+    state.timeLeft = state.totalTime;
+    state._pausedElapsed = 0;
+    state._startedAt = null;
+    state._lastElapsedMinutes = 0;
+
+    updateDisplay();
+    updateProgress();
+}
+
+        function completeTimer() {
+            state._pausedElapsed = 0;
+state._startedAt = null;
+
+if (state.mode === 'work') awardElapsedPoints(true);
+            stopTimer();
+            playSound('complete');
+            
+            const today = getToday();
+            
+            if (state.mode === 'work') {
+                state.pomodoroCount++;
+                if (!dailyStats[today]) dailyStats[today] = { pomodoros: 0, minutes: 0 };
+                dailyStats[today].pomodoros++;
+                const actualWorkMinutes = Math.round(state.totalTime / 60);
+                dailyStats[today].minutes += actualWorkMinutes;
+
+                const entry = {
+                    id: generateId(),
+                    type: 'work',
+                    duration: actualWorkMinutes,
+                    taskId: state.currentTaskId,
+                    taskText: state.currentTaskId ? todos.find(t => t.id === state.currentTaskId)?.text : null,
+                    completedAt: new Date().toISOString()
+                };
+                history.unshift(entry);
+
+                if (state.currentTaskId) {
+                    const task = todos.find(t => t.id === state.currentTaskId);
+                    if (task) task.completedPomodoros++;
+                }
+                
+                updateTomatoes();
+                updateStats();
+                renderHistory();
+                saveData();
+                
+                showNotification('🍅 专注完成！', '休息一下吧');
+                
+                if (state.pomodoroCount % settings.longBreakInterval === 0) switchMode('longBreak');
+                else switchMode('break');
+            } else {
+                const entry = {
+                    id: generateId(),
+                    type: state.mode,
+                    duration: Math.round(state.totalTime / 60),
+                    completedAt: new Date().toISOString()
+                };
+                history.unshift(entry);
+                renderHistory();
+                saveData();
+
+                showNotification('⏰ 休息结束！', '开始新的专注');
+                switchMode('work');
+            }
+            
+            if (settings.autoStart) setTimeout(() => startTimer(), 1000);
+            
+            if (settings.notification && Notification.permission === 'granted') {
+                new Notification('番茄钟', {
+                    body: state.mode === 'work' ? '专注时间到！休息一下' : '休息结束！开始专注',
+                    icon: '🍅'
+                });
+            }
+        }
+
+        function skipToNext() {
+            stopTimer();
+            if (state.mode === 'work') {
+                state.pomodoroCount++;
+                updateTomatoes();
+                if (state.pomodoroCount % settings.longBreakInterval === 0) switchMode('longBreak');
+                else switchMode('break');
+            } else {
+                switchMode('work');
+            }
+        }
+
+        function updateDisplay() {
+            const m = Math.floor(state.timeLeft / 60);
+            const s = state.timeLeft % 60;
+            timerDisplay.textContent = `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+            document.title = `${timerDisplay.textContent} - 番茄钟`;
+        }
+
+        function updateProgress() {
+            const circumference = 2 * Math.PI * 100;
+            const progress = state.timeLeft / state.totalTime;
+            const offset = circumference * (1 - progress);
+            progressCircle.style.strokeDashoffset = offset;
+        }
+
+        function updateTomatoes() {
+            const icons = document.getElementById('tomatoIcons');
+            const count = state.pomodoroCount % settings.longBreakInterval;
+            icons.innerHTML = '';
+            for (let i = 0; i < settings.longBreakInterval; i++) {
+                const span = document.createElement('span');
+                span.className = 'tomato-icon' + (i < count ? ' completed' : '');
+                span.textContent = '🍅';
+                icons.appendChild(span);
+            }
+        }
+
+        function updateStats() {
+            const today = getToday();
+            const td = dailyStats[today] || { pomodoros: 0, minutes: 0 };
+            
+            todayCount.textContent = td.pomodoros;
+            todayMinutes.textContent = td.minutes;
+            
+            let streak = 0;
+            const dates = Object.keys(dailyStats).sort().reverse();
+            const current = new Date();
+            for (let i = 0; i < dates.length; i++) {
+                const check = new Date(current);
+                check.setDate(check.getDate() - i);
+                const ds = toLocalDateKey(check);
+                if (dailyStats[ds] && dailyStats[ds].pomodoros > 0) streak++;
+                else if (i > 0) break;
+            }
+            streakCount.textContent = streak;
+
+            let tp = 0, tm = 0;
+            Object.values(dailyStats).forEach(d => { tp += d.pomodoros; tm += d.minutes; });
+            totalPomodoros.textContent = tp;
+            totalHours.textContent = (tm / 60).toFixed(1);
+            completedTasks.textContent = todos.filter(t => t.completed).length;
+            const days = Object.keys(dailyStats).length || 1;
+            avgDaily.textContent = (tp / days).toFixed(1);
+        }
+
+        function renderChart(range) {
+            const today = new Date();
+            const days = range === 'week' ? 7 : 30;
+            const data = [];
+            const labels = [];
+
+            for (let i = days - 1; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(date.getDate() - i);
+                const ds = toLocalDateKey(date);
+                data.push(dailyStats[ds]?.pomodoros || 0);
+                if (range === 'week') {
+                    labels.push(['日','一','二','三','四','五','六'][date.getDay()]);
+                } else {
+                    labels.push(date.getDate());
+                }
+            }
+
+            const max = Math.max(...data, 1);
+            chartContainer.innerHTML = data.map((v, i) => `
+                <div class="chart-bar-wrapper">
+                    <div class="chart-bar" style="height: ${(v / max) * 160}px">
+                        <div class="chart-bar-tooltip">${v} 个番茄</div>
+                    </div>
+                    <span class="chart-label">${labels[i]}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderHistory() {
+            const today = getToday();
+            const th = history.filter(h => toLocalDateKey(new Date(h.completedAt)) === today);
+            if (th.length === 0) {
+                historyList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <div class="empty-state-text">今天还没有专注记录</div>
+                    </div>
+                `;
+                return;
+            }
+            historyList.innerHTML = th.slice(0, 20).map(h => `
+                <div class="history-item">
+                    <div class="history-icon ${h.type}">
+                        ${h.type === 'work' ? '🍅' : '☕'}
+                    </div>
+                    <div class="history-content">
+                        <div class="history-title">
+                            ${h.type === 'work' ? (h.taskText || '专注时间') : (h.type === 'break' ? '短休息' : '长休息')}
+                        </div>
+                        <div class="history-time">${formatTime(h.completedAt)}</div>
+                    </div>
+                    <div class="history-duration">${h.duration}分钟</div>
+                </div>
+            `).join('');
+        }
+
+        function addTodo() {
+            const text = todoInput.value.trim();
+            if (!text) return;
+            todos.push({
+                id: generateId(),
+                text,
+                completed: false,
+                completedPomodoros: 0,
+                estimatedPomodoros: 1,
+                createdAt: new Date().toISOString()
+            });
+            todoInput.value = '';
+            saveData();
+            renderTodos();
+            updateStats();
+        }
+
+        function renderTodos(filter = 'all') {
+            let ft = todos;
+            if (filter === 'active') ft = todos.filter(t => !t.completed);
+            else if (filter === 'completed') ft = todos.filter(t => t.completed);
+
+            if (ft.length === 0) {
+                todoList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📝</div>
+                        <div class="empty-state-text">
+                            ${filter === 'all' ? '暂无任务，添加一个开始吧！' : filter === 'active' ? '没有进行中的任务' : '没有已完成的任务'}
+                        </div>
+                    </div>
+                `;
+            } else {
+                todoList.innerHTML = ft.map(t => `
+                    <div class="todo-item ${t.completed ? 'completed' : ''} ${state.currentTaskId === t.id ? 'active' : ''}" data-id="${t.id}">
+                        <div class="todo-checkbox" onclick="toggleTodo('${t.id}')">
+                            <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12"/></svg>
+                        </div>
+                        <div class="todo-content" onclick="selectTask('${t.id}')">
+                            <div class="todo-text">${escapeHtml(t.text)}</div>
+                            <div class="todo-meta">
+                                <div class="todo-pomodoros">🍅 ${t.completedPomodoros}/${t.estimatedPomodoros}</div>
+                            </div>
+                        </div>
+                        <div class="todo-actions">
+                            <button class="todo-action-btn play" onclick="selectTask('${t.id}')" title="选择任务">
+                                <svg width="16" height="16" fill="currentColor"><polygon points="4,2 14,8 4,14"/></svg>
+                            </button>
+                            <button class="todo-action-btn" onclick="editTodoPomodoros('${t.id}')" title="编辑预估">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                </svg>
+                            </button>
+                            <button class="todo-action-btn delete" onclick="deleteTodo('${t.id}')" title="删除">
+                                <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                                    <polyline points="3 6 5 6 21 6"/>
+                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            const active = todos.filter(t => !t.completed).length;
+            const completed = todos.filter(t => t.completed).length;
+            todoStats.textContent = `${active} 个进行中，${completed} 个已完成`;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function toggleTodo(id) {
+            const t = todos.find(t => t.id === id);
+            if (t) {
+                t.completed = !t.completed;
+                if (t.completed && state.currentTaskId === id) {
+                    state.currentTaskId = null;
+                    currentTaskEl.style.display = 'none';
+                }
+                saveData();
+                renderTodos(document.querySelector('.filter-btn.active').dataset.filter);
+                updateStats();
+            }
+        }
+
+        function selectTask(id) {
+            const t = todos.find(t => t.id === id);
+            if (t && !t.completed) {
+                state.currentTaskId = id;
+                currentTaskText.textContent = t.text;
+                currentTaskEl.style.display = 'flex';
+                saveData();
+                renderTodos(document.querySelector('.filter-btn.active').dataset.filter);
+                if (state.mode !== 'work') switchMode('work');
+            }
+        }
+
+        function editTodoPomodoros(id) {
+            const t = todos.find(t => t.id === id);
+            if (t) {
+                const n = prompt('预估需要几个番茄？', t.estimatedPomodoros);
+                if (n !== null) {
+                    const e = parseInt(n);
+                    if (!isNaN(e) && e > 0) {
+                        t.estimatedPomodoros = e;
+                        saveData();
+                        renderTodos(document.querySelector('.filter-btn.active').dataset.filter);
+                    }
+                }
+            }
+        }
+
+        function deleteTodo(id) {
+            if (confirm('确定删除此任务？')) {
+                todos = todos.filter(t => t.id !== id);
+                if (state.currentTaskId === id) {
+                    state.currentTaskId = null;
+                    currentTaskEl.style.display = 'none';
+                }
+                saveData();
+                renderTodos(document.querySelector('.filter-btn.active').dataset.filter);
+                updateStats();
+            }
+        }
+
+        function clearCompletedTodos() {
+            if (confirm('确定清除所有已完成任务？')) {
+                todos = todos.filter(t => !t.completed);
+                saveData();
+                renderTodos(document.querySelector('.filter-btn.active').dataset.filter);
+                updateStats();
+            }
+        }
+
+        function showNotification(title, text) {
+            notificationIcon.textContent = state.mode === 'work' ? '🍅' : '☕';
+            notificationText.textContent = text;
+            notification.className = 'notification show ' + state.mode;
+            setTimeout(() => notification.classList.remove('show'), 3000);
+        }
+
+        function updateMarketHints() {
+            if (buyMinutesHint && buyMinutesInput) {
+                const mins = Math.max(0, parseInt(buyMinutesInput.value) || 0);
+                buyMinutesHint.textContent = mins > 0
+                    ? `将消耗 ${mins * 2} 积分，兑换 ${mins} 分钟专注记录。`
+                    : '提示：例如输入 10，将消耗 20 积分。';
+            }
+        }
+
+        function awardElapsedPoints(forceFull = false) {
+            if (state.mode !== 'work') return;
+
+            // 防止浏览器后台/卡顿导致 timeLeft 跳到负数，从而多计积分
+            const elapsedSeconds = Math.min(state.totalTime, Math.max(0, state.totalTime - Math.max(0, state.timeLeft)));
+            const elapsed = Math.floor(elapsedSeconds / 60);
+
+            let target = elapsed;
+            if (forceFull) target = Math.floor(state.totalTime / 60);
+            const delta = Math.max(0, target - (state._lastElapsedMinutes || 0));
+            if (delta > 0) {
+                let earned = delta;
+                if (isVipActive()) earned *= 2;
+                pointsData.points = (pointsData.points || 0) + earned;
+                state._lastElapsedMinutes += delta;
+                updatePointsUI();
+                saveData();
+            }
+        }
+
+        function buyTimeCard() {
+            const mins = Math.max(0, parseInt(buyMinutesInput.value) || 0);
+            if (!mins) return alert('请输入分钟数（至少1）');
+            const cost = mins * 2;
+            if (pointsData.points < cost) return alert(`积分不足，需要${cost}分`);
+            pointsData.points -= cost;
+            const today = getToday();
+            if (!dailyStats[today]) dailyStats[today] = { pomodoros: 0, minutes: 0 };
+            dailyStats[today].minutes += mins;
+            history.unshift({
+                id: generateId(),
+                type: 'work',
+                duration: mins,
+                taskId: null,
+                taskText: '时间卡兑换',
+                completedAt: new Date().toISOString(),
+                source: 'market'
+            });
+            saveData();
+            updatePointsUI();
+            updateStats();
+            renderHistory();
+            renderChart(document.querySelector('.chart-tab.active')?.dataset.range || 'week');
+            updateMarketHints();
+            buyMinutesInput.value = '';
+            updateMarketHints();
+            alert(`成功：消耗${cost}分，增加${mins}分钟专注记录`);
+        }
+
+        function buyMoney() {
+            const yuan = Math.max(0, parseInt(buyYuanInput.value) || 0);
+            if (!yuan) return alert('请输入金额（至少1）');
+            const cost = yuan * 40;
+            if (pointsData.points < cost) return alert(`积分不足，需要${cost}分`);
+            pointsData.points -= cost;
+            pointsData.purchasedYuan = (pointsData.purchasedYuan || 0) + yuan;
+            saveData();
+            updatePointsUI();
+            buyYuanInput.value = '';
+            updateMarketHints();
+            alert(`成功：消耗${cost}分，记录购买${yuan}元`);
+        }
+
+        function buyVip() {
+            const cost = 30;
+            if (pointsData.points < cost) return alert(`积分不足，需要30分，当前${pointsData.points||0}分`);
+            if (!confirm(`消耗30积分激活1小时VIP双倍积分？\n（从现在起1小时，不叠加）`)) return;
+            pointsData.points -= cost;
+            const now = Date.now();
+            pointsData.vipUntil = now + 3600_000;
+            saveData();
+            updatePointsUI();
+            updateMarketHints();
+            alert("VIP激活成功！1小时内专注积分×2");
+        }
+
+        function exportData() {
+            const data = {
+                settings, todos, history, dailyStats, pointsData,
+                exportedAt: new Date().toISOString()
+            };
+            const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `pomodoro-data-${getToday()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function importData(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const d = JSON.parse(ev.target.result);
+                    if (d.settings) settings = {...settings, ...d.settings};
+                    if (d.todos) todos = d.todos;
+                    if (d.history) history = d.history;
+                    if (d.dailyStats) dailyStats = d.dailyStats;
+                    if (d.pointsData) pointsData = {...pointsData, ...d.pointsData};
+                    saveData();
+                    location.reload();
+                } catch {
+                    alert('导入失败：无效格式');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function resetAllData() {
+            if (confirm('确定重置所有数据？不可恢复！')) {
+                localStorage.clear();
+                location.reload();
+            }
+        }
+
+        function clearHistory() {
+            if (confirm('确定清空历史记录？')) {
+                history = [];
+                saveData();
+                renderHistory();
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>
